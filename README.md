@@ -40,6 +40,12 @@ https://alie50.github.io/privacy/
 
 الملف الوحيد غير البرمجي هو `assets/fonts/Cairo.ttf` (خط بترخيص Open Font License) وهو لا يجمع شيئًا.
 
+## التوافق مع متطلبات Google Play
+
+- `targetSdkVersion = 36` (Android 16) معلن صراحة في `AndroidManifest.xml` وفي `app.properties`، وهو الحد الذي تشترطه Google Play للتطبيقات الجديدة والتحديثات من 31 أغسطس 2026.
+- `minSdkVersion = 26` (Android 8.0).
+- سكربت `tools/build-aab.sh` يقرأ `targetSdk` من `app.properties`، وبناء APK في سكربت الأداة يستهدف 36 أيضًا.
+
 ## بنية المشروع
 
 ```

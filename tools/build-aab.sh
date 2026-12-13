@@ -30,9 +30,10 @@ rm -rf "$AAB/module" "$AAB/base-proto.apk" "$AAB/base.zip"
 prop() { [ -f "$P/app.properties" ] && sed -n "s/^$1=//p" "$P/app.properties" | head -1 || true; }
 VCODE=$(prop versionCode); VCODE=${VCODE:-1}
 VNAME=$(prop versionName); VNAME=${VNAME:-1.0}
+TSDK=$(prop targetSdk); TSDK=${TSDK:-36}
 mkdir -p "$AAB"
 aapt2 link -I "$SDK_JAR" --manifest "$P/AndroidManifest.xml" \
-  --min-sdk-version 26 --target-sdk-version 36 --version-code "$VCODE" --version-name "$VNAME" \
+  --min-sdk-version 26 --target-sdk-version "$TSDK" --version-code "$VCODE" --version-name "$VNAME" \
   -A "$P/assets" --proto-format -o "$AAB/base-proto.apk"
 
 # 3. base module: manifest/, dex/, resources.pb, assets/
