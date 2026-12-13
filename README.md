@@ -7,6 +7,8 @@
 
 ملف التطبيق الجاهز موجود في هذا المستودع: `app.apk` — نزّله وثبّته على أندرويد 8.0 (API 26) أو أحدث.
 
+ملف `app.aab` هو حزمة أندرويد (Android App Bundle) للنشر على Google Play، ولا يُثبَّت مباشرة على الهاتف.
+
 ## المزايا
 
 - ثلاث شاشات: الإعداد، اللعب، ونافذة نهاية المباراة، بواجهة عربية كاملة `RTL` وخط Cairo.
@@ -43,3 +45,11 @@ bash build-apk.sh AppRosTrick
 ```
 
 الناتج: `AppRosTrick/build/app.apk`.
+
+لبناء حزمة AAB بدون Gradle (aapt2 + d8 + bundletool):
+
+```bash
+bash tools/build-aab.sh
+```
+
+الناتج: `app.aab`.
