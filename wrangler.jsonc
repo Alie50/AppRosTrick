@@ -1,0 +1,11 @@
+// إعدادات Cloudflare Workers لاستضافة نسخة الويب من AppRosTrick.
+// لوحة RosTrick تضيف/تحدّث هذا الملف عند حفظ المشروع، والمجلد المنشور هو public/.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "approstrick",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  }
+}

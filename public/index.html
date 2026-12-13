@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f1f5f9">
+<title>النقاط والمربعات — AppRosTrick</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#64748b;
+    --border:#e2e8f0; --emerald:#10b981; --emerald-dark:#059669;
+    --p1:#10b981; --p2:#3b82f6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    font-family:"Cairo","Noto Kufi Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:18px 16px 32px}
+  header{text-align:center;margin-bottom:14px}
+  h1{margin:0;font-size:26px;letter-spacing:.2px}
+  .sub{margin:6px 0 0;color:var(--muted);font-size:13px}
+  .controls{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;
+    background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:12px;margin-bottom:12px;
+  }
+  .controls label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);flex:1;min-width:120px}
+  select,button{
+    font-family:inherit;font-size:14px;border-radius:12px;border:1px solid var(--border);
+    background:#f8fafc;color:var(--ink);padding:9px 10px;
+  }
+  button{cursor:pointer;font-weight:600}
+  button.primary{
+    background:var(--emerald);border-color:var(--emerald-dark);color:#fff;
+    box-shadow:0 6px 16px rgba(16,185,129,.25);
+  }
+  button:active{transform:translateY(1px)}
+  .players{display:flex;gap:10px;margin-bottom:12px}
+  .player{
+    flex:1;display:flex;align-items:center;gap:10px;
+    background:var(--card);border:1px solid var(--border);border-radius:18px;padding:10px 12px;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .player.active{border-color:var(--emerald);box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+  .dot{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
+  .pname{font-size:13px;color:var(--muted)}
+  .pscore{font-size:22px;font-weight:700;margin-inline-start:auto}
+  .board{
+    background:var(--card);border:1px solid var(--border);border-radius:22px;
+    padding:10px;display:flex;justify-content:center;
+  }
+  svg{width:100%;height:auto;display:block;touch-action:manipulation}
+  .status{
+    text-align:center;margin-top:12px;font-size:15px;font-weight:600;min-height:24px;
+  }
+  .status.win{color:var(--emerald-dark)}
+  footer{margin-top:18px;text-align:center;font-size:12px;color:var(--muted)}
+  footer a{color:var(--emerald-dark);text-decoration:none}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>النقاط والمربعات</h1>
+    <p class="sub">نسخة الويب من AppRosTrick — بلا تتبّع، بلا إعلانات، بلا حساب</p>
+  </header>
+
+  <section class="controls">
+    <label>حجم الشبكة
+      <select id="size">
+        <option value="4">4 × 4</option>
+        <option value="6" selected>6 × 6</option>
+        <option value="8">8 × 8</option>
+      </select>
+    </label>
+    <label>الوضع
+      <select id="mode">
+        <option value="pvp" selected>لاعب ضد لاعب</option>
+        <option value="pvc">ضد الكمبيوتر</option>
+      </select>
+    </label>
+    <button id="restart" class="primary">لعبة جديدة</button>
+  </section>
+
+  <section class="players" id="players"></section>
+
+  <section class="board">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+
+  <div class="status" id="status"></div>
+
+  <footer>
+    سياسة الخصوصية: <a href="https://alie50.github.io/privacy/">alie50.github.io/privacy</a>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var PAD = 26, STEP = 84;
+  var COLORS = ["#10b981", "#3b82f6"];
+  var NAMES = ["اللاعب 1", "اللاعب 2"];
+
+  var N = 6, mode = "pvp";
+  var H, V, B, refs, scores, turn, boxesLeft, over;
+  var aiPlayer = 1, aiTimer = null;
+  var audio = null;
+
+  var svg = document.getElementById("board");
+  var statusEl = document.getElementById("status");
+  var playersEl = document.getElementById("players");
+  var sizeEl = document.getElementById("size");
+  var modeEl = document.getElementById("mode");
+
+  function el(name, attrs) {
+    var n = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  function chirp(freq, dur) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.14, audio.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur);
+      o.connect(g).connect(audio.destination);
+      o.start();
+      o.stop(audio.currentTime + dur + 0.02);
+    } catch (e) { /* الصوت اختياري */ }
+  }
+
+  function newGame() {
+    N = parseInt(sizeEl.value, 10);
+    mode = modeEl.value;
+    var C = N - 1;
+    H = []; V = []; B = [];
+    var r, c;
+    for (r = 0; r < N; r++) {
+      H[r] = [];
+      for (c = 0; c < C; c++) H[r][c] = false;
+    }
+    for (r = 0; r < C; r++) {
+      V[r] = [];
+      B[r] = [];
+      for (c = 0; c < N; c++) V[r][c] = false;
+      for (c = 0; c < C; c++) B[r][c] = -1;
+    }
+    refs = {};
+    turn = 0;
+    scores = [0, 0];
+    boxesLeft = C * C;
+    over = false;
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    drawBoard();
+    renderPlayers();
+    renderStatus();
+    maybeAi();
+  }
+
+  function drawBoard() {
+    var C = N - 1;
+    var w = PAD * 2 + STEP * (N - 1);
+    svg.setAttribute("viewBox", "0 0 " + w + " " + w);
+    svg.setAttribute("width", w);
+    svg.setAttribute("height", w);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var i, j;
+    // خلفية المربعات المُغلقة
+    for (i = 0; i < C; i++) {
+      for (j = 0; j < C; j++) {
+        refs["box-" + i + "-" + j] = el("rect", {
+          x: PAD + j * STEP + 6, y: PAD + i * STEP + 6,
+          width: STEP - 12, height: STEP - 12, rx: 10,
+          fill: "transparent"
+        });
+        svg.appendChild(refs["box-" + i + "-" + j]);
+      }
+    }
+
+    // الخطوط الأفقية
+    for (i = 0; i < N; i++) {
+      for (j = 0; j < C; j++) addEdge("h", i, j,
+        PAD + j * STEP, PAD + i * STEP, PAD + (j + 1) * STEP, PAD + i * STEP);
+    }
+    // الخطوط العمودية
+    for (i = 0; i < C; i++) {
+      for (j = 0; j < N; j++) addEdge("v", i, j,
+        PAD + j * STEP, PAD + i * STEP, PAD + j * STEP, PAD + (i + 1) * STEP);
+    }
+
+    // النقاط
+    for (i = 0; i < N; i++) {
+      for (j = 0; j < N; j++) {
+        svg.appendChild(el("circle", {
+          cx: PAD + j * STEP, cy: PAD + i * STEP, r: 6.5,
+          fill: "#0f172a", opacity: "0.75"
+        }));
+      }
+    }
+  }
+
+  function addEdge(dir, r, c, x1, y1, x2, y2) {
+    var key = dir + "-" + r + "-" + c;
+    var hit = el("line", {
+      x1: x1, y1: y1, x2: x2, y2: y2,
+      stroke: "transparent", "stroke-width": 24, "stroke-linecap": "round",
+      style: "cursor:pointer"
+    });
+    var line = el("line", {
+      x1: x1, y1: y1, x2: x2, y2: y2,
+      stroke: "#0f172a", "stroke-opacity": 0.06, "stroke-width": 8,
+      "stroke-linecap": "round"
+    });
+    refs[key] = { line: line, dir: dir, r: r, c: c };
+    hit.addEventListener("click", function () { play(dir, r, c); });
+    svg.appendChild(line);
+    svg.appendChild(hit);
+  }
+
+  function getEdge(dir, r, c) {
+    return dir === "h" ? H[r][c] : V[r][c];
+  }
+
+  function setEdge(dir, r, c, v) {
+    if (dir === "h") H[r][c] = v; else V[r][c] = v;
+  }
+
+  function boxDone(r, c) {
+    return H[r][c] && H[r + 1][c] && V[r][c] && V[r][c + 1];
+  }
+
+  function neighborsOf(dir, r, c) {
+    var out = [];
+    if (dir === "h") {
+      if (r - 1 >= 0) out.push([r - 1, c]);
+      if (r < N - 1) out.push([r, c]);
+    } else {
+      if (c - 1 >= 0) out.push([r, c - 1]);
+      if (c < N - 1) out.push([r, c]);
+    }
+    return out;
+  }
+
+  function inRange(r, c) {
+    return r >= 0 && c >= 0 && r < N - 1 && c < N - 1;
+  }
+
+  function play(dir, r, c) {
+    if (over) return;
+    if (mode === "pvc" && turn === aiPlayer) return;
+    if (getEdge(dir, r, c)) return;
+    makeMove(dir, r, c);
+  }
+
+  function makeMove(dir, r, c) {
+    var player = turn;
+    setEdge(dir, r, c, true);
+    var ref = refs[dir + "-" + r + "-" + c];
+    ref.line.setAttribute("stroke", COLORS[player]);
+    ref.line.setAttribute("stroke-opacity", 1);
+    ref.line.setAttribute("stroke-width", 9);
+
+    var gained = 0;
+    var spots = neighborsOf(dir, r, c);
+    for (var i = 0; i < spots.length; i++) {
+      var br = spots[i][0], bc = spots[i][1];
+      if (!inRange(br, bc) || B[br][bc] !== -1) continue;
+      if (boxDone(br, bc)) {
+        B[br][bc] = player;
+        scores[player] += 1;
+        boxesLeft -= 1;
+        gained += 1;
+        var rect = refs["box-" + br + "-" + bc];
+        rect.setAttribute("fill", COLORS[player]);
+        rect.setAttribute("fill-opacity", 0.16);
+      }
+    }
+
+    if (gained > 0) chirp(660 + player * 120, 0.12);
+    else chirp(330, 0.05);
+
+    renderPlayers();
+    if (boxesLeft === 0) {
+      over = true;
+      renderStatus();
+      return;
+    }
+    if (gained === 0) turn = 1 - turn;
+    renderStatus();
+    maybeAi();
+  }
+
+  function renderPlayers() {
+    playersEl.innerHTML = "";
+    for (var p = 0; p < 2; p++) {
+      var card = document.createElement("div");
+      card.className = "player" + (!over && turn === p ? " active" : "");
+      var name = (mode === "pvc" && p === aiPlayer) ? "الكمبيوتر" : NAMES[p];
+      card.innerHTML =
+        '<span class="dot" style="background:' + COLORS[p] + '"></span>' +
+        '<span class="pname">' + name + '</span>' +
+        '<span class="pscore" style="color:' + COLORS[p] + '">' + scores[p] + '</span>';
+      playersEl.appendChild(card);
+    }
+  }
+
+  function renderStatus() {
+    statusEl.classList.remove("win");
+    if (over) {
+      if (scores[0] === scores[1]) {
+        statusEl.textContent = "تعادل " + scores[0] + " — " + scores[1];
+      } else {
+        var w = scores[0] > scores[1] ? 0 : 1;
+        var wname = (mode === "pvc" && w === aiPlayer) ? "الكمبيوتر" : NAMES[w];
+        statusEl.textContent = "فاز " + wname + " بنتيجة " + scores[w] + " — " + scores[1 - w];
+      }
+      statusEl.classList.add("win");
+      return;
+    }
+    var current = (mode === "pvc" && turn === aiPlayer) ? "الكمبيوتر" : NAMES[turn];
+    statusEl.textContent = "دور " + current;
+  }
+
+  function maybeAi() {
+    if (over || mode !== "pvc" || turn !== aiPlayer) return;
+    if (aiTimer) clearTimeout(aiTimer);
+    aiTimer = setTimeout(function () {
+      aiTimer = null;
+      if (over || turn !== aiPlayer) return;
+      var move = chooseAiMove();
+      if (move) makeMove(move[0], move[1], move[2]);
+    }, 420);
+  }
+
+  function candidateMoves() {
+    var list = [], r, c;
+    for (r = 0; r < N; r++) for (c = 0; c < N - 1; c++) if (!H[r][c]) list.push(["h", r, c]);
+    for (r = 0; r < N - 1; r++) for (c = 0; c < N; c++) if (!V[r][c]) list.push(["v", r, c]);
+    return list;
+  }
+
+  // يحاكي الأثر: كم مربعًا يُغلق، وكم مربعًا يصبح بثلاثة خطوط (خطر)
+  function evaluate(dir, r, c) {
+    setEdge(dir, r, c, true);
+    var close = 0, risk = 0;
+    var spots = neighborsOf(dir, r, c);
+    for (var i = 0; i < spots.length; i++) {
+      var br = spots[i][0], bc = spots[i][1];
+      if (!inRange(br, bc) || B[br][bc] !== -1) continue;
+      var sides = 0;
+      if (H[br][bc]) sides++;
+      if (H[br + 1][bc]) sides++;
+      if (V[br][bc]) sides++;
+      if (V[br][bc + 1]) sides++;
+      if (sides === 4) close++; else if (sides === 3) risk++;
+    }
+    setEdge(dir, r, c, false);
+    return { close: close, risk: risk };
+  }
+
+  function chooseAiMove() {
+    var moves = candidateMoves();
+    if (!moves.length) return null;
+    var best = null, bestClose = 0, bestRisk = 99;
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i], e = evaluate(m[0], m[1], m[2]);
+      if (e.close > bestClose) { best = m; bestClose = e.close; bestRisk = e.risk; }
+      else if (e.close === bestClose && e.close === 0 && e.risk < bestRisk) {
+        best = m; bestRisk = e.risk;
+      }
+    }
+    return best;
+  }
+
+  sizeEl.addEventListener("change", newGame);
+  modeEl.addEventListener("change", newGame);
+  document.getElementById("restart").addEventListener("click", newGame);
+
+  newGame();
+})();
+</script>
+</body>
+</html>
