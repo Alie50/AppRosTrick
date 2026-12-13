@@ -1,6 +1,8 @@
 package com.buddyapps.approstrick;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -17,6 +19,8 @@ public class SetupScreen {
     public interface Listener {
         void onStart();
     }
+
+    public static final String PRIVACY_URL = "https://alie50.github.io/privacy/";
 
     private static final int[] PALETTE = {
             0xFF3498DB, 0xFFE74C3C, 0xFF2ECC71,
@@ -166,6 +170,25 @@ public class SetupScreen {
         startLp.topMargin = Ui.dpi(activity, 18);
         page.addView(start, startLp);
         this.startButton = start;
+
+        TextView privacy = Ui.text(activity, "🔒 سياسة الخصوصية", 12, Ui.MUTED, 700, Gravity.CENTER);
+        privacy.setPadding(0, Ui.dpi(activity, 12), 0, Ui.dpi(activity, 12));
+        privacy.setClickable(true);
+        privacy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                sound.uiClick();
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(i);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+        LinearLayout.LayoutParams pp = lp(-1, -2);
+        pp.topMargin = Ui.dpi(activity, 6);
+        page.addView(privacy, pp);
 
         restoreNames();
         refreshStyles();
